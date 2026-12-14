@@ -809,6 +809,12 @@
     }
     if (q.analysis) {
       var ana = String(q.analysis).replace(/^(【?解析】?|分析)\s*[:：]\s*/, '');
+      // 逐选项解析按原始题号写字母，选项乱序后把字母搬到当前位置，避免与正确答案对不上
+      if (q._order && isChoice(q)) {
+        ana = ana.replace(/(^|\n)([A-H])\.\s/g, function (m, pre, letter) {
+          return pre + remapAnswer(letter, q._order) + '. ';
+        });
+      }
       html += '<div class="box"><strong>' + (selfType ? '思路 / 易错点' : '解析') + '</strong>' + esc(ana) + '</div>';
     }
     html += '<p class="src">依据：第 ' + q.chapter + ' 章' +

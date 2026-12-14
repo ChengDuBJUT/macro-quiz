@@ -63,7 +63,12 @@ def build_questions(chapters):
                 item["level"] = "重点"      # 必考/核心题在题卡上高亮
             opts = [opt_body(o) for o in (q.get("options") or [])]
             notes = q.get("optNotes") or []
-            extra = " ".join(str(n) for n in notes if n)
+            # 逐选项解析按原始选项顺序编号、逐行输出（不跟随题目乱序）
+            extra = "\n".join(
+                LETTERS[i] + ". " + str(n).strip()
+                for i, n in enumerate(notes)
+                if str(n).strip() and i < len(LETTERS)
+            )
             analysis = str(q.get("explain") or "").strip()
             ans = q.get("answer")
 
@@ -81,7 +86,7 @@ def build_questions(chapters):
                     item["answerText"] = str(q.get("answerText") or "、".join(
                         opts[i] for i in idxs if isinstance(i, int) and 0 <= i < len(opts)))
                 if extra:
-                    analysis = (analysis + "  " + extra).strip()
+                    analysis = (analysis + "\n" + extra).strip()
                 item["analysis"] = analysis
             elif st == "blank":
                 arr = ans if isinstance(ans, list) else [ans]
@@ -94,7 +99,7 @@ def build_questions(chapters):
                 if not analysis:
                     analysis = ref
                 if extra:
-                    analysis = (analysis + "  " + extra).strip()
+                    analysis = (analysis + "\n" + extra).strip()
                 item["analysis"] = analysis
             bank.append(item)
             stats[st] += 1
