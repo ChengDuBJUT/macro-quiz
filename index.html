@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>宏观经济学 · 复习站</title>
+  <link rel="icon" href="data:," />
+  <script>
+    /* 尽早应用主题，避免深色下先闪一帧白底 */
+    (function () {
+      try {
+        var saved = localStorage.getItem('myq-theme');
+        var dark = saved ? saved === 'dark'
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=20261129a" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="app-header">
+      <div>
+        <h1>宏观经济学 · 复习站</h1>
+        <div class="sub">马工程《西方经济学（第二版）下册》· 第 9–16 章 · 章节精读 + 题库（单选 / 填空 / 多选 / 简答）</div>
+      </div>
+      <div class="header-tools">
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换深色模式" title="切换深色 / 浅色">🌙</button>
+      </div>
+    </header>
+
+    <div class="scope-note">
+      <strong>当前范围</strong>：<span id="scope-note-text"></span>
+    </div>
+
+    <nav class="top-nav" id="top-nav" aria-label="主导航">
+      <button type="button" class="nav-btn active" data-view="review" id="nav-review">📖 章节精读</button>
+      <button type="button" class="nav-btn" data-view="quiz" id="nav-quiz">✍️ 刷题练习</button>
+      <button type="button" class="nav-btn" data-view="stats" id="nav-stats">📊 学习统计</button>
+      <button type="button" class="nav-btn" data-view="essay" id="nav-essay">📝 考试大题</button>
+    </nav>
+
+    <!-- ============ 章节精读 ============ -->
+    <section id="view-review" class="view active">
+      <div id="review-home">
+        <div class="lead">
+          <p>按章浏览教材的结构化知识点：学习目标、各小节要点、公式速查、易混概念对比表与本章知识地图，先读懂章节再刷题。</p>
+        </div>
+        <div class="stats" id="review-stats"></div>
+        <h3 class="section-title">选择章节</h3>
+        <div class="chapter-grid" id="chapter-grid"></div>
+      </div>
+      <div id="review-detail" class="hidden">
+        <button type="button" class="btn-back" id="btn-review-back">← 返回章节列表</button>
+        <div id="review-detail-body"></div>
+        <div class="detail-actions">
+          <button type="button" class="btn btn-primary" id="btn-study-chapter">✍️ 刷本章自测题</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PPT 自测 ============ -->
+    <section id="view-quiz" class="view">
+      <div id="quiz-home">
+        <div class="lead">
+          <p>单选 / 填空即时判分；多选 / 简答先自己写，再对照参考答案自评「会做 / 不会」。错题、收藏、草稿和进度只存本机浏览器，不上传。</p>
+        </div>
+        <div class="mode-chips" id="quiz-modes" role="tablist" aria-label="练习模式">
+          <button type="button" class="chip active" data-mode="all">全部题目</button>
+          <button type="button" class="chip" data-mode="favorites">收藏 <span class="chip-n" id="chip-fav-n">0</span></button>
+          <button type="button" class="chip" data-mode="wrong">错题 <span class="chip-n" id="chip-wrong-n">0</span></button>
+        </div>
+        <div class="filter-row">
+          <label for="quiz-chapter">章节</label>
+          <select id="quiz-chapter"><option value="all">全部章节</option></select>
+          <label for="quiz-type">题型</label>
+          <select id="quiz-type">
+            <option value="all">全部题型</option>
+            <option value="single">单选题</option>
+            <option value="blank">填空题</option>
+            <option value="essay">问答题</option>
+          </select>
+          <label for="quiz-scope">范围</label>
+          <select id="quiz-scope">
+            <option value="all">全部题目</option>
+            <option value="fresh">只练没做过的</option>
+            <option value="done">只练做过的</option>
+          </select>
+          <label for="quiz-limit" title="一次练习抽多少题。题池是当前筛选下的全部题目，不是总上限">题量</label>
+          <select id="quiz-limit" title="一次练习抽多少题；题池是当前筛选下的全部题目，不是总上限">
+            <option value="20">20 题</option>
+            <option value="30">30 题</option>
+            <option value="50">50 题</option>
+            <option value="100">100 题</option>
+            <option value="all" selected>全部</option>
+          </select>
+          <span class="toggle-group">
+            <label class="toggle-inline" title="每次开始练习都把选项换个位置，避免记住「答案是 A」"><input type="checkbox" id="quiz-opt-shuffle" checked /> 选项乱序</label>
+            <label class="toggle-inline"><input type="checkbox" id="quiz-shuffle" checked /> 随机顺序</label>
+          </span>
+          <span class="filter-count" id="filter-count"></span>
+        </div>
+        <p class="tiny-note" id="quiz-tip">「题量」只决定一次做多少题，题库是当前筛选下的全部题目。单选 / 填空即时判分；多选 / 简答写完点「对照参考答案」自评。</p>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-primary" id="btn-quiz-start">开始练习 →</button>
+          <button type="button" class="btn" id="btn-quiz-wrong">只做错题 <span id="wrong-btn-n">0</span></button>
+          <button type="button" class="btn btn-ghost" id="btn-notes-export" title="把笔记导出成 .json 备份，换电脑或清缓存前用">导出笔记</button>
+          <button type="button" class="btn btn-ghost" id="btn-notes-import" title="从之前导出的 .json 恢复笔记">导入笔记</button>
+        </div>
+        <input type="file" id="notes-file" accept=".json,application/json" class="hidden" />
+      </div>
+
+      <div id="quiz-card" class="hidden">
+        <div class="quiz-toolbar card">
+          <div class="mode-chips compact" id="practice-modes" role="tablist" aria-label="练习模式">
+            <button type="button" class="chip active" data-mode="all">全部练习</button>
+            <button type="button" class="chip" data-mode="favorites">收藏</button>
+            <button type="button" class="chip" data-mode="wrong">错题</button>
+          </div>
+          <div class="pt-filters">
+            <div class="field">
+              <label for="p-chapter">章节</label>
+              <select id="p-chapter"><option value="all">全部</option></select>
+            </div>
+            <div class="field">
+              <label for="p-type">题型</label>
+              <select id="p-type">
+                <option value="all">全部</option>
+                <option value="single">单选</option>
+                <option value="blank">填空</option>
+                <option value="essay">问答</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="p-scope">范围</label>
+              <select id="p-scope">
+                <option value="all">全部题目</option>
+                <option value="fresh">只练没做过的</option>
+                <option value="done">只练做过的</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="p-limit">题量</label>
+              <select id="p-limit">
+                <option value="20">20 题</option>
+                <option value="30">30 题</option>
+                <option value="50">50 题</option>
+                <option value="100">100 题</option>
+                <option value="all">全部</option>
+              </select>
+            </div>
+            <label class="toggle-inline pt-shuffle" title="每次开始练习都把选项换个位置"><input type="checkbox" id="p-opt-shuffle" checked /> 选项乱序</label>
+            <label class="toggle-inline pt-shuffle"><input type="checkbox" id="p-shuffle" checked /> 随机顺序</label>
+          </div>
+          <div class="pt-actions">
+            <button type="button" class="btn" id="btn-p-restart">重新开始</button>
+            <button type="button" class="btn" id="btn-quiz-finish">交卷</button>
+            <button type="button" class="btn btn-ghost" id="btn-quiz-exit">返回首页</button>
+            <button type="button" class="btn btn-ghost" id="btn-p-notes-export">导出笔记（<span class="chip-n" id="p-notes-n">0</span>）</button>
+            <button type="button" class="btn btn-ghost" id="btn-p-notes-import">导入</button>
+          </div>
+        </div>
+        <div class="card question-card" id="question-card"></div>
+        <div class="inline-hint hidden" id="quiz-hint"></div>
+        <p class="ai-hint hidden" id="ai-hint" role="status"></p>
+        <div class="quiz-actions nav-actions" id="quiz-actions">
+          <button type="button" class="btn btn-ghost" id="btn-prev">← 上一题</button>
+          <button type="button" class="btn btn-primary" id="btn-submit">提交</button>
+          <button type="button" class="btn btn-warn" id="btn-peek" title="不作答直接显示答案与解析，并自动记入错题本">不会 · 看答案</button>
+          <button type="button" class="btn btn-ghost ai-btn" id="btn-ai-ds" title="把题目、我的答案和参考答案一起发给 DeepSeek，让它讲清我错在哪（还没作答时只给思路）">问 DeepSeek</button>
+          <button type="button" class="btn btn-ghost ai-btn" id="btn-ai-qw" title="同样的问题换发给通义千问——DeepSeek 额度用完时可以换着用">问千问</button>
+          <button type="button" class="btn" id="btn-next">下一题 →</button>
+        </div>
+        <p class="kbd-hint">快捷键：<kbd>1</kbd>–<kbd>4</kbd> 选项 · <kbd>Enter</kbd> 提交 · <kbd>0</kbd> 不会看答案 · <kbd>←</kbd>/<kbd>→</kbd> 上一题/下一题</p>
+      </div>
+
+      <div id="quiz-summary" class="hidden">
+        <h2>练习完成</h2>
+        <div class="summary-box" id="summary-box"></div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-primary" id="btn-next-group">再来一组 →</button>
+          <button type="button" class="btn" id="btn-retry">重做本组</button>
+          <button type="button" class="btn" id="btn-retry-wrong-2">只重做错题</button>
+          <button type="button" class="btn-ghost" id="btn-summary-home">返回</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 学习统计 ============ -->
+    <section id="view-stats" class="view">
+      <div class="lead"><p>按章统计已答题数、正确率与掌握度，快速定位薄弱章节。</p></div>
+      <div class="stats" id="stats-overview"></div>
+      <h3 class="section-title">各章掌握度</h3>
+      <div id="stats-chapters" class="stats-chapters"></div>
+      <div class="data-tools">
+        <button type="button" class="btn-ghost" id="btn-export">导出学习数据</button>
+        <button type="button" class="btn-ghost" id="btn-import">导入学习数据</button>
+        <input type="file" id="import-file" accept="application/json,.json" class="hidden" />
+        <button type="button" class="btn-ghost danger" id="btn-reset">清空进度</button>
+      </div>
+      <p class="tiny-note">换设备或清浏览器前先导出备份。导入会按题 id 合并，同一题以备份为准。</p>
+    </section>
+
+    <!-- ============ 考试大题 ============ -->
+    <section id="view-essay" class="view">
+      <div class="lead">
+        <p>按章整理的简答与多选题：先自己写一遍答题要点，再展开参考答案对照——写不出来的地方就是明天的复习重点。</p>
+      </div>
+      <div class="stats big-stats" id="big-stats"></div>
+      <div class="card syllabus-card" id="syllabus"></div>
+      <div class="big-tabs" id="big-tabs" role="tablist" aria-label="大题分组"></div>
+      <div class="big-list" id="big-list"></div>
+      <p class="tiny-note">「我的草稿」和「已掌握」只存在这台浏览器，会自动保存；换设备前用「学习统计」里的导出备份。</p>
+    </section>
+
+    <footer class="app-footer">
+      <span>数据源：宏观经济学复习平台 data.js（依据马工程《西方经济学》下册第 9–16 章编写）</span>
+      <span class="footer-note">纯静态站点 · 进度只存本机浏览器</span>
+    </footer>
+  </div>
+
+  <script src="data/bank_meta.js?v=20261129a"></script>
+  <script src="data/review.js?v=20261129a"></script>
+  <script src="data/questions.js?v=20261129a"></script>
+  <script src="data/labs.js?v=20261129a"></script>
+  <script src="app.js?v=20261129a"></script>
+</body>
+</html>
