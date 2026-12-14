@@ -283,6 +283,17 @@ body {
 .option.correct { border-color: var(--ok); background: var(--answer-bg); }
 .option.wrong { border-color: var(--bad); background: var(--cinnabar-soft); }
 .opt-key { font-weight: 700; color: var(--accent); min-width: 18px; }
+.multi-hint { margin: -4px 0 12px; font-size: 13px; color: var(--accent); font-weight: 600; }
+.options.is-multi .opt-key { min-width: 20px; }
+.multi-box {
+  display: inline-block; width: 15px; height: 15px; border: 1.5px solid var(--accent);
+  border-radius: 4px; vertical-align: -2px; position: relative; background: var(--surface);
+}
+.option.selected .multi-box { background: var(--accent-fill); border-color: var(--accent-fill); }
+.option.selected .multi-box::after {
+  content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
 
 .blank-input {
   width: 100%; border: 1px solid var(--line); background: var(--surface);

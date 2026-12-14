@@ -9,7 +9,7 @@
     /* 尽早应用主题，避免深色下先闪一帧白底 */
     (function () {
       try {
-        var saved = localStorage.getItem('myq-theme');
+        var saved = localStorage.getItem('macq-theme');
         var dark = saved ? saved === 'dark'
           : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.setAttribute('data-theme', 'dark');
@@ -64,7 +64,7 @@
     <section id="view-quiz" class="view">
       <div id="quiz-home">
         <div class="lead">
-          <p>单选 / 填空即时判分；多选 / 简答先自己写，再对照参考答案自评「会做 / 不会」。错题、收藏、草稿和进度只存本机浏览器，不上传。</p>
+          <p>单选 / 多选 / 填空即时判分；简答先自己写，再对照参考答案自评「会做 / 不会」。错题、收藏、草稿和进度只存本机浏览器，不上传。</p>
         </div>
         <div class="mode-chips" id="quiz-modes" role="tablist" aria-label="练习模式">
           <button type="button" class="chip active" data-mode="all">全部题目</button>
@@ -78,6 +78,7 @@
           <select id="quiz-type">
             <option value="all">全部题型</option>
             <option value="single">单选题</option>
+            <option value="multiple">多选题</option>
             <option value="blank">填空题</option>
             <option value="essay">问答题</option>
           </select>
@@ -101,7 +102,7 @@
           </span>
           <span class="filter-count" id="filter-count"></span>
         </div>
-        <p class="tiny-note" id="quiz-tip">「题量」只决定一次做多少题，题库是当前筛选下的全部题目。单选 / 填空即时判分；多选 / 简答写完点「对照参考答案」自评。</p>
+        <p class="tiny-note" id="quiz-tip">「题量」只决定一次做多少题，题库是当前筛选下的全部题目。单选 / 多选 / 填空即时判分；简答写完点「对照参考答案」自评。</p>
         <div class="quiz-actions">
           <button type="button" class="btn btn-primary" id="btn-quiz-start">开始练习 →</button>
           <button type="button" class="btn" id="btn-quiz-wrong">只做错题 <span id="wrong-btn-n">0</span></button>
@@ -128,6 +129,7 @@
               <select id="p-type">
                 <option value="all">全部</option>
                 <option value="single">单选</option>
+                <option value="multiple">多选</option>
                 <option value="blank">填空</option>
                 <option value="essay">问答</option>
               </select>

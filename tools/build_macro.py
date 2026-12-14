@@ -2,7 +2,7 @@
 """把 tools/source/macro.json 转成站点使用的四个数据文件。
 
 映射原则（尽量不动 app.js 的格式）：
-  PPT_QUESTIONS : 单选->single(自动判分) 多选->essay(参考答案+自评) 填空->blank 简答->essay
+  PPT_QUESTIONS : 单选->single(自动判分) 多选->multiple(自动判分) 填空->blank 简答->essay
   REVIEW_DATA   : 章节 + outline/points + 公式 + 详解/例子 + 对比表 + 思维导图
   BANK_META     : 题量与考试提示
   EXAM_BIG      : 宏观没有实验作业，用每章的简答/论述题作为「考试大题」分组
@@ -17,7 +17,7 @@ DATA = os.path.join(ROOT, "data")
 SRC = os.path.join(HERE, "source", "macro.json")
 
 LETTERS = "ABCDEFGH"
-TYPE_MAP = {"单选": "single", "多选": "essay", "填空": "blank", "简答": "essay"}
+TYPE_MAP = {"单选": "single", "多选": "multiple", "填空": "blank", "简答": "essay"}
 
 
 def jdump(obj, indent=1):
@@ -61,48 +61,37 @@ def build_questions(chapters):
             }
             if q.get("core"):
                 item["level"] = "重点"      # 必考/核心题在题卡上高亮
-            if st == "single":
-                opts = [opt_body(o) for o in (q.get("options") or [])]
+            opts = [opt_body(o) for o in (q.get("options") or [])]
+            notes = q.get("optNotes") or []
+            extra = " ".join(str(n) for n in notes if n)
+            analysis = str(q.get("explain") or "").strip()
+            ans = q.get("answer")
+
+            if st in ("single", "multiple"):
                 item["options"] = [LETTERS[i] + ". " + o for i, o in enumerate(opts)]
-                ans = q.get("answer")
-                if isinstance(ans, int) and 0 <= ans < len(opts):
-                    item["answer"] = LETTERS[ans]
-                else:
-                    item["answer"] = str(ans)
-                # 逐选项解析合并进 analysis，选项乱序后仍然可读
-                notes = q.get("optNotes") or []
-                extra = " ".join(str(n) for n in notes if n)
-                analysis = str(q.get("explain") or "").strip()
+                if st == "single":
+                    if isinstance(ans, int) and 0 <= ans < len(opts):
+                        item["answer"] = LETTERS[ans]
+                    else:
+                        item["answer"] = str(ans)
+                else:  # 多选：0 基下标数组 -> 字母数组，供自动判分
+                    idxs = ans if isinstance(ans, list) else [ans]
+                    letters = [LETTERS[i] for i in idxs if isinstance(i, int) and 0 <= i < len(opts)]
+                    item["answer"] = letters
+                    item["answerText"] = str(q.get("answerText") or "、".join(
+                        opts[i] for i in idxs if isinstance(i, int) and 0 <= i < len(opts)))
                 if extra:
                     analysis = (analysis + "  " + extra).strip()
                 item["analysis"] = analysis
             elif st == "blank":
-                ans = q.get("answer")
                 arr = ans if isinstance(ans, list) else [ans]
                 item["answer"] = [str(x) for x in arr if x is not None]
                 item["answerText"] = " / ".join(str(x) for x in arr if x is not None)
-                item["analysis"] = str(q.get("explain") or "").strip()
-            else:  # essay：多选 + 简答，参考答案 + 自评
-                opts = [opt_body(o) for o in (q.get("options") or [])]
-                ans = q.get("answer")
-                if isinstance(ans, list) and opts:
-                    picked = [LETTERS[i] + ". " + opts[i] for i in ans if isinstance(i, int) and 0 <= i < len(opts)]
-                    ref = "正确选项：" + "、".join(picked)
-                    if q.get("answerText"):
-                        ref += "\n" + str(q["answerText"])
-                elif opts and isinstance(ans, int) and 0 <= ans < len(opts):
-                    ref = "正确选项：" + LETTERS[ans] + ". " + opts[ans]
-                else:
-                    ref = str(ans if ans is not None else (q.get("answerText") or ""))
-                if opts:
-                    item["options"] = [LETTERS[i] + ". " + o for i, o in enumerate(opts)]
-                    item["stem"] = item["stem"] + "\n（多选题，请选出所有正确项）"
+                item["analysis"] = analysis
+            else:  # essay：简答，参考答案 + 自评
+                ref = str(ans if ans is not None else (q.get("answerText") or "")).strip()
                 item["answerText"] = ref
-                notes = q.get("optNotes") or []
-                extra = " ".join(str(n) for n in notes if n)
-                analysis = str(q.get("explain") or "").strip()
                 if not analysis:
-                    # 有些简答题没有单独的 explain，参考答案本身就是解析
                     analysis = ref
                 if extra:
                     analysis = (analysis + "  " + extra).strip()

@@ -34,12 +34,15 @@ function check(cond, label, detail) {
       mindSections: R.filter(c => c.sections.some(x => x.title.includes('知识地图'))).length,
       total: Q.length,
       single: Q.filter(q => q.type === 'single').length,
+      multiple: Q.filter(q => q.type === 'multiple').length,
       blank: Q.filter(q => q.type === 'blank').length,
       essay: Q.filter(q => q.type === 'essay').length,
       covered: new Set(Q.map(q => q.chapter)).size,
       uniqueIds: new Set(Q.map(q => q.id)).size,
-      badOpts: Q.filter(q => q.type === 'single' && q.options.some(o => !/^[A-Z]\.\s*\S/.test(o))).length,
+      badOpts: Q.filter(q => (q.type === 'single' || q.type === 'multiple') && q.options.some(o => !/^[A-Z]\.\s*\S/.test(o))).length,
       badAns: Q.filter(q => q.type === 'single' && !/[A-H]/.test(q.answer)).length,
+      badMultiAns: Q.filter(q => q.type === 'multiple' &&
+        (!Array.isArray(q.answer) || q.answer.length < 2 || q.answer.some(x => !/^[A-H]$/.test(x)))).length,
       noAnalysis: Q.filter(q => !q.analysis).length,
       bigGroups: (B.groups || []).length,
       bigItems: (B.groups || []).reduce((s, g) => s + (g.items || []).length, 0),
@@ -50,12 +53,13 @@ function check(cond, label, detail) {
   check(d.chapters === 8, '8 个章节', d.chapters);
   check(d.chapterIds.join(',') === '9,10,11,12,13,14,15,16', '章号 9–16', d.chapterIds.join(','));
   check(d.total === 135, '题库 135 题', d.total);
-  check(d.single === 60 && d.blank === 25 && d.essay === 50, '题型分布 60/25/50',
-    d.single + '/' + d.blank + '/' + d.essay);
+  check(d.single === 60 && d.multiple === 17 && d.blank === 25 && d.essay === 33,
+    '题型分布 60/17/25/33', [d.single, d.multiple, d.blank, d.essay].join('/'));
   check(d.covered === 8, '题库覆盖全部 8 章', d.covered);
   check(d.uniqueIds === d.total, '题目 ID 唯一', d.uniqueIds);
-  check(d.badOpts === 0, '单选选项均带 A. 前缀', d.badOpts);
+  check(d.badOpts === 0, '选择题选项均带字母前缀', d.badOpts);
   check(d.badAns === 0, '单选答案为字母', d.badAns);
+  check(d.badMultiAns === 0, '多选答案为≥2个字母数组', d.badMultiAns);
   check(d.noAnalysis === 0, '每题都有解析', d.noAnalysis);
   check(d.points > 100, '知识点数量 >100', d.points);
   check(d.formulaSections === 8, '8 章都有公式速查', d.formulaSections);
@@ -131,6 +135,69 @@ function check(cond, label, detail) {
   check(/不会 · 已看答案/.test(r2.verdict), '看答案判定', r2.verdict);
   check(Number(r2.wrongChip) >= 1, '看答案进错题本', r2.wrongChip);
 
+  // ---------- 3.5 多选：点选 / 全对判分 / 少选判错 / 乱序 ----------
+  await page.evaluate(() => {
+    const ms = window.PPR.getBank().filter(q => q.type === 'multiple');
+    window.PPR.startQuiz(ms.slice(0, 1));
+  });
+  await sleep(200);
+  const m1 = await page.evaluate(() => {
+    const s = window.PPR.getSession(), q = s.list[s.idx];
+    return {
+      type: q.type, isMulti: document.getElementById('options').classList.contains('is-multi'),
+      optCount: document.querySelectorAll('#options .option').length,
+      hint: (document.querySelector('.multi-hint') || {}).textContent || '',
+      boxes: document.querySelectorAll('.multi-box').length,
+      answerKeys: q.answer.slice()
+    };
+  });
+  check(m1.type === 'multiple', '练习首题为多选', m1.type);
+  check(m1.isMulti && m1.boxes > 0, '多选显示方框样式', m1.boxes);
+  check(m1.optCount >= 4, '多选项渲染', m1.optCount);
+  check(m1.hint.includes('多选'), '多选提示文案', m1.hint.slice(0, 30));
+  // 全选对
+  await page.evaluate(() => {
+    const q = window.PPR.getSession().list[0];
+    q.answer.forEach(k => document.querySelector('#options .option[data-key="' + k + '"]').click());
+    document.getElementById('btn-submit').click();
+  });
+  await sleep(120);
+  const m2 = await page.evaluate(() => ({
+    verdict: document.querySelector('#answer-panel .verdict').textContent,
+    correctCount: document.querySelectorAll('#options .option.correct').length,
+    mine: document.querySelector('#answer-panel .box').textContent.slice(0, 40)
+  }));
+  check(/✓ 回答正确/.test(m2.verdict), '多选全对判定', m2.verdict);
+  check(m2.correctCount >= 2, '多选正确项标绿', m2.correctCount);
+  // 少选判错：换一道没做过的多选题（第 2、3 题里挑），只选一个正确项
+  await page.evaluate(() => {
+    const p = window.PPR.getProgress();
+    const ms = window.PPR.getBank().filter(q => q.type === 'multiple' && !p[q.id]);
+    window.PPR.startQuiz(ms.slice(0, 1));
+  });
+  await sleep(180);
+  const m3 = await page.evaluate(() => {
+    const q = window.PPR.getSession().list[0];
+    document.querySelector('#options .option[data-key="' + q.answer[0] + '"]').click();
+    document.getElementById('btn-submit').click();
+    return { verdict: document.querySelector('#answer-panel .verdict').textContent,
+             wrongCount: document.querySelectorAll('#options .option.wrong').length,
+             full: q.answer.length };
+  });
+  check(/✗ 回答不正确/.test(m3.verdict), '多选少选判错', m3.verdict + '（应选项 ' + m3.full + ' 个）');
+  // 乱序后答案跟着字母搬家
+  const m4 = await page.evaluate(() => {
+    const q = window.PPR.getBank().find(x => x.type === 'multiple');
+    window.PPR.setOptShuffle(true);
+    // 清掉该答题记录，强制重新乱序
+    const p = window.PPR.getProgress(); delete p[q.id];
+    const v = window.PPR.presentQuestion(q);
+    return { base: q.answer.slice().sort().join(''), got: v.answer.slice().sort().join(''),
+             sameCount: v.answer.length, orderLen: (v._order || []).length };
+  });
+  check(m4.got.length === m4.base.length && m4.orderLen >= 4, '多选乱序后答案数量不变', m4.base + '->' + m4.got);
+  check(/^[A-H]+$/.test(m4.got), '多选乱序答案为字母', m4.got);
+
   // ---------- 4. 填空判分 ----------
   await page.evaluate(() => {
     const blanks = window.PPR.getBank().filter(q => q.type === 'blank');
@@ -151,7 +218,7 @@ function check(cond, label, detail) {
   check(/✓ 回答正确/.test(blankRes.verdict), '填空答对判定', blankRes.verdict);
   check(blankRes.norm, '填空归一化忽略空格');
 
-  // ---------- 5. 简答/多选自评 ----------
+  // ---------- 5. 简答自评 ----------
   await page.evaluate(() => {
     const essays = window.PPR.getBank().filter(q => q.type === 'essay');
     window.PPR.startQuiz(essays.slice(0, 2));

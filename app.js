@@ -10,14 +10,14 @@
   var BY_ID = {};
   BANK.forEach(function (q) { BY_ID[q.id] = q; });
 
-  var TYPE_LABEL = { single: '单选题', blank: '填空题', code: '编程题', essay: '简答/多选题' };
+  var TYPE_LABEL = { single: '单选题', multiple: '多选题', blank: '填空题', code: '编程题', essay: '简答题' };
   function isSelfType(q) { return !!q && (q.type === 'code' || q.type === 'essay'); }
 
   /* ---------------- localStorage ---------------- */
-  var PROGRESS_KEY = 'myq-progress-v1';
-  var FAV_KEY = 'myq-fav-v1';
-  var THEME_KEY = 'myq-theme';
-  var OPTS_KEY = 'myq-opt-shuffle-v1';
+  var PROGRESS_KEY = 'macq-progress-v1';
+  var FAV_KEY = 'macq-fav-v1';
+  var THEME_KEY = 'macq-theme';
+  var OPTS_KEY = 'macq-opt-shuffle-v1';
 
   function loadJSON(key, fallback) {
     try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; }
@@ -25,7 +25,7 @@
   }
   var progress = loadJSON(PROGRESS_KEY, {});   // { qid: { a:1, ok:0|1, peek:0|1, t:ts } }
   var favs = loadJSON(FAV_KEY, []);            // [qid]
-  var NOTES_KEY = 'myq-notes-v1';
+  var NOTES_KEY = 'macq-notes-v1';
   var notes = loadJSON(NOTES_KEY, {});         // { qid: '笔记正文' }
   var noteTimer = null;
   var pendingNote = null;
@@ -33,7 +33,7 @@
   var lastRenderedQid = null; // 换题即收起笔记面板
 
   // 编程 / 问答的作答草稿：这类题没法自动判分，但写的过程值钱，先落盘
-  var DRAFT_KEY = 'myq-draft-v1';
+  var DRAFT_KEY = 'macq-draft-v1';
   var drafts = loadJSON(DRAFT_KEY, {});   // { qid: '我写的答题要点' }
   var draftTimer = null;
   var draftPending = null;
@@ -111,8 +111,9 @@
     });
   }
   // 选项过滤：只保留「有内容」的选项，避免切碎/空选项导致 answer 字母错位
+  function isChoice(q) { return !!q && (q.type === 'single' || q.type === 'multiple'); }
   function optionList(q) {
-    if (!q || q.type !== 'single' || !Array.isArray(q.options)) return [];
+    if (!isChoice(q) || !Array.isArray(q.options)) return [];
     return q.options.filter(function (o) { return /^[A-Za-z][.、．)]\s*\S/.test(String(o).trim()); });
   }
 
@@ -142,8 +143,18 @@
   function optBodies(q) {
     return optionList(q).map(function (o) { return String(o).replace(/^[A-Za-z][.、．)]\s*/, ''); });
   }
+  // 旧答案字母 -> 乱序后的新字母。单选传字符串，多选传数组；两者都按 order 映射
+  function remapAnswer(answer, order) {
+    function move(letter) {
+      var oldIdx = String(letter == null ? '' : letter).toUpperCase().charCodeAt(0) - 65;
+      var pos = order.indexOf(oldIdx);
+      return pos >= 0 ? LETTERS.charAt(pos) : letter;
+    }
+    if (Array.isArray(answer)) return answer.map(move).sort();
+    return move(answer);
+  }
   function presentQuestion(q) {
-    if (!q || q._presented || q.type !== 'single') return q;
+    if (!q || q._presented || !isChoice(q)) return q;
     var bodies = optBodies(q);
     if (bodies.length < 2) return q;
     var p = progress[q.id];
@@ -158,12 +169,10 @@
       order = shuffle(seqOrder(bodies.length));
       for (var t = 0; t < 6 && order.join('') === base; t++) order = shuffle(order);
     }
-    var oldIdx = String(q.answer == null ? '' : q.answer).toUpperCase().charCodeAt(0) - 65;
-    var pos = order.indexOf(oldIdx);
     var copy = {};
     for (var k in q) if (Object.prototype.hasOwnProperty.call(q, k)) copy[k] = q[k];
     copy.options = order.map(function (src, i) { return LETTERS.charAt(i) + '. ' + bodies[src]; });
-    if (pos >= 0) copy.answer = LETTERS.charAt(pos);
+    copy.answer = remapAnswer(q.answer, order);
     copy._order = order;
     copy._presented = true;
     return copy;
@@ -178,6 +187,11 @@
   function judge(q, userAns, peeked) {
     if (peeked) return false;                 // 看答案按未掌握计入已答，不计入答对
     if (q.type === 'single') return String(userAns || '') === String(q.answer || '');
+    if (q.type === 'multiple') {
+      var right = Array.isArray(q.answer) ? q.answer.slice().sort().join('') : String(q.answer || '');
+      var mine = Array.isArray(userAns) ? userAns.slice().sort().join('') : String(userAns || '').split('').sort().join('');
+      return right.length > 0 && right === mine;
+    }
     if (q.type === 'blank') {
       var u = normBlank(userAns);
       if (!u) return false;
@@ -522,15 +536,20 @@
     /* 笔记面板默认收起；内容按题 id 存本机，下次做到同一题自动带出 */
     if (noteOn) html += notePanelHtml(q);
 
-    if (q.type === 'single') {
+    if (isChoice(q)) {
       var opts = optionList(q);
+      var isMulti = q.type === 'multiple';
       var picked = wasAnswered ? session.userAns : (session.pendingAns || null);
-      html += '<div class="options" id="options">' + opts.map(function (o) {
+      var pickedStr = Array.isArray(picked) ? picked.join('') : String(picked || '');
+      if (isMulti) {
+        html += '<p class="multi-hint">多选题：可同时选多个选项，选完点「提交」</p>';
+      }
+      html += '<div class="options' + (isMulti ? ' is-multi' : '') + '" id="options">' + opts.map(function (o) {
         var key = o.charAt(0).toUpperCase();
-        var sel = !!picked && String(picked).toUpperCase() === key;
+        var sel = isMulti ? pickedStr.toUpperCase().indexOf(key) >= 0 : pickedStr.toUpperCase() === key;
         return '<div class="option' + (sel ? ' selected' : '') + '" data-key="' + key + '">' +
-          '<span class="opt-key">' + key + '.</span><span class="opt-body">' +
-          esc(o.replace(/^[A-Za-z][.、．)]\s*/, '')) + '</span></div>';
+          '<span class="opt-key">' + (isMulti ? '<span class="multi-box"></span>' : key + '.') + '</span>' +
+          '<span class="opt-body">' + esc(o.replace(/^[A-Za-z][.、．)]\s*/, '')) + '</span></div>';
       }).join('') + '</div>';
     } else if (isSelfType(q)) {
       // 编程 / 问答：自己写，再对照参考答案自评
@@ -670,12 +689,22 @@
   function bindOptionPicks() {
     var box = byId('question-card');
     if (!box) return;
+    var curQ = session.list[session.idx];
+    var isMulti = curQ && curQ.type === 'multiple';
     box.querySelectorAll('.option').forEach(function (opt) {
       opt.addEventListener('click', function () {
         if (session.revealed) return;
-        box.querySelectorAll('.option').forEach(function (o) { o.classList.remove('selected'); });
-        opt.classList.add('selected');
-        session.pendingAns = opt.getAttribute('data-key');
+        var key = opt.getAttribute('data-key');
+        if (isMulti) {
+          opt.classList.toggle('selected');
+          var keys = Array.prototype.slice.call(box.querySelectorAll('.option.selected'))
+            .map(function (o) { return o.getAttribute('data-key'); }).sort();
+          session.pendingAns = keys;
+        } else {
+          box.querySelectorAll('.option').forEach(function (o) { o.classList.remove('selected'); });
+          opt.classList.add('selected');
+          session.pendingAns = key;
+        }
         byId('quiz-hint').classList.add('hidden');
       });
     });
@@ -707,8 +736,13 @@
       var code = byId('code-input');
       return code ? code.value.trim() : '';
     }
-    var sel = byId('question-card').querySelector('.option.selected');
-    return sel ? sel.getAttribute('data-key') : '';
+    var sels = byId('question-card').querySelectorAll('.option.selected');
+    if (q.type === 'multiple') {
+      return Array.prototype.slice.call(sels).map(function (o) {
+        return o.getAttribute('data-key');
+      }).sort().join('');
+    }
+    return sels.length ? sels[0].getAttribute('data-key') : '';
   }
   function selfGradeHtml() {
     return '<div class="self-grade"><span class="sg-q">对照完参考答案，这题你算做出来了吗？</span>' +
@@ -737,6 +771,11 @@
       right = optionList(q).filter(function (o) {
         return o.charAt(0).toUpperCase() === String(q.answer).toUpperCase();
       })[0] || String(q.answer);
+    } else if (q.type === 'multiple') {
+      var rightKeys = Array.isArray(q.answer) ? q.answer.map(function (x) { return String(x).toUpperCase(); }) : String(q.answer || '').split('');
+      right = optionList(q).filter(function (o) {
+        return rightKeys.indexOf(o.charAt(0).toUpperCase()) >= 0;
+      }).join('　') || q.answerText || rightKeys.join('、');
     } else {
       right = q.answerText || (Array.isArray(q.answer) ? q.answer.join(' / ') : String(q.answer || ''));
     }
@@ -755,6 +794,12 @@
           return o.charAt(0).toUpperCase() === mine.toUpperCase();
         })[0];
         mine = hit || mine;
+      } else if (q.type === 'multiple') {
+        var mineKeys = mine.toUpperCase().split('');
+        var mineHits = optionList(q).filter(function (o) {
+          return mineKeys.indexOf(o.charAt(0).toUpperCase()) >= 0;
+        });
+        if (mineHits.length) mine = mineHits.join('　');
       }
       if (selfType) {
         html += '<div class="box"><strong>我的作答</strong><pre class="ref-block mine">' + esc(mine) + '</pre></div>';
@@ -777,12 +822,16 @@
       });
     }
 
-    // 选项着色：正确项标绿，选错的标红
+    // 选项着色：正确项标绿，选错的标红（多选按集合判断）
+    var rightKeys = q.type === 'multiple'
+      ? (Array.isArray(q.answer) ? q.answer.map(function (x) { return String(x).toUpperCase(); }) : [])
+      : [String(q.answer).toUpperCase()];
+    var mineKeys = q.type === 'multiple' ? String(p.u || '').toUpperCase().split('') : [String(p.u).toUpperCase()];
     byId('question-card').querySelectorAll('.option').forEach(function (o) {
       var key = o.getAttribute('data-key');
       o.classList.remove('correct', 'wrong');
-      if (key === String(q.answer)) o.classList.add('correct');
-      else if (key === String(p.u)) o.classList.add('wrong');
+      if (rightKeys.indexOf(key) >= 0) o.classList.add('correct');
+      else if (mineKeys.indexOf(key) >= 0) o.classList.add('wrong');
       o.style.pointerEvents = 'none';
     });
   }
@@ -912,6 +961,11 @@
       })[0];
       return hit || String(p.u);
     }
+    if (q.type === 'multiple') {
+      var keys = String(p.u || '').toUpperCase().split('');
+      var hits = optionList(q).filter(function (o) { return keys.indexOf(o.charAt(0).toUpperCase()) >= 0; });
+      return hits.length ? hits.join('　') : String(p.u || '').trim();
+    }
     return String(p.u || '').trim();
   }
 
@@ -919,9 +973,17 @@
     var p = progress[q.id];
     var answered = !!(p && p.a);
     var mine = answered ? myAnswerText(q, p) : '';
-    var ref = (q.type === 'single'
-      ? String(q.answer || '')
-      : String(q.answerText || (q.answer || []).join(' / '))).trim();
+    var ref;
+    if (q.type === 'single') {
+      ref = String(q.answer || '');
+    } else if (q.type === 'multiple') {
+      var rk = Array.isArray(q.answer) ? q.answer.map(function (x) { return String(x).toUpperCase(); }) : [];
+      var hits = optionList(q).filter(function (o) { return rk.indexOf(o.charAt(0).toUpperCase()) >= 0; });
+      ref = (hits.join('　') || q.answerText || rk.join('、'));
+    } else {
+      ref = String(q.answerText || (q.answer || []).join(' / '));
+    }
+    ref = String(ref).trim();
     var hasRef = !!ref;
     var L = [];
 
@@ -1108,8 +1170,8 @@
 
   /* ---------------- 考试大题（问答题 + 六个实验） ---------------- */
   var BIG = (window.EXAM_BIG && Array.isArray(window.EXAM_BIG.groups)) ? window.EXAM_BIG : { groups: [] };
-  var BIG_DRAFT_KEY = 'myq-bigdraft-v1';
-  var BIG_DONE_KEY = 'myq-bigdone-v1';
+  var BIG_DRAFT_KEY = 'macq-bigdraft-v1';
+  var BIG_DONE_KEY = 'macq-bigdone-v1';
   var bigDraft = loadJSON(BIG_DRAFT_KEY, {});   // { itemId: 草稿文本 }
   var bigDone = loadJSON(BIG_DONE_KEY, {});     // { itemId: true }
   var bigTab = 'all';
@@ -1297,19 +1359,19 @@
 
   /* 题库换了之后，范围说明与题量提示都按实际数据算，避免写死的数字跟题库对不上 */
   function renderBankMeta() {
-    var c = { single: 0, blank: 0, code: 0, essay: 0 };
+    var c = { single: 0, multiple: 0, blank: 0, code: 0, essay: 0 };
     BANK.forEach(function (q) { if (c[q.type] != null) c[q.type]++; });
     var note = byId('scope-note-text');
     if (note) {
       note.innerHTML = '题库共 <b>' + BANK.length + '</b> 道：单选 ' + c.single +
-        ' · 填空 ' + c.blank + ' · 简答/多选 ' + c.essay +
-        '（覆盖马工程教材第 9–16 章）；章节精读是各章结构化梳理 + 公式速查 + 易混对比表；「考试大题」按章整理简答与多选。';
+        ' · 多选 ' + c.multiple + ' · 填空 ' + c.blank + ' · 简答 ' + c.essay +
+        '（覆盖马工程教材第 9–16 章）；选择 / 多选 / 填空即时判分，简答对照参考答案自评；「考试大题」按章整理简答与多选。';
     }
     var tip = byId('quiz-tip');
     if (tip) {
       tip.textContent = '「题量」只决定一次做多少题，题库是当前筛选下的全部题目（共 ' + BANK.length +
-        ' 道）。选 20/30/50/100 就是分组练，一组做完点「再来一组」接着刷没做过的。选择 / 填空即时判分；' +
-        '多选 / 简答写完点「对照参考答案」，自己点「会做 / 不会」——点「不会」自动进错题本。';
+        ' 道）。选 20/30/50/100 就是分组练，一组做完点「再来一组」接着刷没做过的。单选 / 多选 / 填空即时判分；' +
+        '简答写完点「对照参考答案」，自己点「会做 / 不会」——点「不会」自动进错题本。';
     }
   }
 
@@ -1338,7 +1400,7 @@
 
   function exportData() {
     flushDraft();
-    var data = { app: 'myq', version: 3, exportedAt: new Date().toISOString(), progress: progress, favs: favs,
+    var data = { app: 'macro-quiz', version: 3, exportedAt: new Date().toISOString(), progress: progress, favs: favs,
       drafts: drafts, bigDraft: bigDraft, bigDone: bigDone };
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
@@ -1479,8 +1541,8 @@
       if (tag === 'input' || tag === 'select') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       var cur = session.list[session.idx];
-      if (/^[1-4]$/.test(e.key) && !session.revealed && cur && cur.type === 'single') {
-        var opt = byId('question-card').querySelector('.option[data-key="' + 'ABCD'[Number(e.key) - 1] + '"]');
+      if (/^[1-8]$/.test(e.key) && !session.revealed && cur && isChoice(cur)) {
+        var opt = byId('question-card').querySelector('.option[data-key="' + LETTERS[Number(e.key) - 1] + '"]');
         if (opt) { opt.click(); }
         return;
       }
