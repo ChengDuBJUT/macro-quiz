@@ -39,7 +39,7 @@ python -m http.server 8899
 python tools/export_macro.py   # 用 Node 执行 data.js 的 IIFE，导出 tools/source/macro.json
 python tools/build_macro.py    # 生成 data/ 下四个数据文件
 python tools/localize.py       # 站点文案本地化（只需跑一次，模板已改好）
-node tools/check_macro.js      # 浏览器验收，54 项
+node tools/check_macro.js      # 浏览器验收，58 项
 ```
 
 ## 文件结构

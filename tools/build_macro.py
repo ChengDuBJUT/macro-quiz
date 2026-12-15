@@ -7,8 +7,10 @@
   BANK_META     : 题量与考试提示
   EXAM_BIG      : 宏观没有实验作业，用每章的简答/论述题作为「考试大题」分组
 """
+import itertools
 import json
 import os
+import re
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,6 +42,29 @@ def clean_no(text):
 def opt_body(o):
     import re
     return re.sub(r"^[A-Za-z][.、．)]\s*", "", str(o or "")).strip()
+
+
+def blank_variants(parts):
+    """填空题可接受答案组合（parts 为每个空原文）。
+
+    「全角括号（…）」里外是等价写法（如 贴现期数（复利贴现的年数）），
+    写括号外或括号里的文字都算对；「半角括号 (…)」属于表达式/语法本身
+    （如 1/(1−b)），一律保留。按空生成所有等价写法组合。
+    """
+    per_part = []
+    for p in parts:
+        s = str(p or "").strip()
+        choices = [s]
+        for m in re.finditer(r"（([^）]*)）", s):
+            inner = m.group(1).strip()
+            if not inner:
+                continue
+            without = (s[:m.start()] + s[m.end():]).strip()
+            for alt in (without, inner):
+                if alt and alt not in choices:
+                    choices.append(alt)
+        per_part.append(choices)
+    return list({"；".join(combo) for combo in itertools.product(*per_part)})
 
 
 def build_questions(chapters):
@@ -89,9 +114,9 @@ def build_questions(chapters):
                     analysis = (analysis + "\n" + extra).strip()
                 item["analysis"] = analysis
             elif st == "blank":
-                arr = ans if isinstance(ans, list) else [ans]
-                item["answer"] = [str(x) for x in arr if x is not None]
-                item["answerText"] = " / ".join(str(x) for x in arr if x is not None)
+                arr = [str(x) for x in (ans if isinstance(ans, list) else [ans]) if x is not None]
+                item["answer"] = blank_variants(arr)
+                item["answerText"] = " / ".join(arr)   # 展示仍用完整写法
                 item["analysis"] = analysis
             else:  # essay：简答，参考答案 + 自评
                 ref = str(ans if ans is not None else (q.get("answerText") or "")).strip()

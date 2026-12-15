@@ -44,6 +44,15 @@ function check(cond, label, detail) {
       badMultiAns: Q.filter(q => q.type === 'multiple' &&
         (!Array.isArray(q.answer) || q.answer.length < 2 || q.answer.some(x => !/^[A-H]$/.test(x)))).length,
       noAnalysis: Q.filter(q => !q.analysis).length,
+      fullParen: Q.filter(q => q.type === 'blank' && /（[^）]+）/.test(q.answerText || '')).length,
+      fullParenOk: Q.filter(q => q.type === 'blank' && /（[^）]+）/.test(q.answerText || '') &&
+        Array.isArray(q.answer) &&
+        [...q.answerText.matchAll(/（([^）]+)）/g)].every(m =>
+          q.answer.some(a => a.split(/[；;]/).some(part => part.trim() === m[1].trim()))) &&
+        q.answer.some(a => !/（[^）]+）/.test(a))).length,
+      halfParen: Q.filter(q => q.type === 'blank' && /\([^)]+\)/.test(q.answerText || '')).length,
+      halfParenOk: Q.filter(q => q.type === 'blank' && /\([^)]+\)/.test(q.answerText || '') &&
+        q.answer.every(a => /\([^)]+\)/.test(a))).length,
       bigGroups: (B.groups || []).length,
       bigItems: (B.groups || []).reduce((s, g) => s + (g.items || []).length, 0),
       metaCounts: M.counts, metaTotal: M.total,
@@ -61,6 +70,10 @@ function check(cond, label, detail) {
   check(d.badAns === 0, '单选答案为字母', d.badAns);
   check(d.badMultiAns === 0, '多选答案为≥2个字母数组', d.badMultiAns);
   check(d.noAnalysis === 0, '每题都有解析', d.noAnalysis);
+  check(d.fullParen === 3 && d.fullParen === d.fullParenOk,
+    '全角括号内外两种写法都算对', d.fullParenOk + '/' + d.fullParen);
+  check(d.halfParen === 1 && d.halfParen === d.halfParenOk,
+    '半角语法括号保留', d.halfParenOk + '/' + d.halfParen);
   check(d.points > 100, '知识点数量 >100', d.points);
   check(d.formulaSections === 8, '8 章都有公式速查', d.formulaSections);
   check(d.mindSections === 8, '8 章都有知识地图', d.mindSections);
@@ -217,6 +230,30 @@ function check(cond, label, detail) {
   });
   check(/✓ 回答正确/.test(blankRes.verdict), '填空答对判定', blankRes.verdict);
   check(blankRes.norm, '填空归一化忽略空格');
+
+  // 全角括号内外等价：写括号里的文字也判对（10-15）
+  await page.evaluate(() => window.PPR.startQuiz([window.PPR.getBank().find(x => x.id === '10-15')]));
+  await sleep(180);
+  const innerRes = await page.evaluate(() => {
+    const input = document.getElementById('blank-input');
+    input.value = '复利贴现的年数';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('btn-submit').click();
+    return document.querySelector('#answer-panel .verdict').textContent;
+  });
+  check(/✓ 回答正确/.test(innerRes), '写全角括号内的写法判对', innerRes);
+
+  // 半角语法括号不能省（10-12：1/(1−b)）
+  await page.evaluate(() => window.PPR.startQuiz([window.PPR.getBank().find(x => x.id === '10-12')]));
+  await sleep(180);
+  const halfRes = await page.evaluate(() => {
+    const input = document.getElementById('blank-input');
+    input.value = '1/1−b';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    document.getElementById('btn-submit').click();
+    return document.querySelector('#answer-panel .verdict').textContent;
+  });
+  check(/✗ 回答不正确/.test(halfRes), '省略半角语法括号判错', halfRes);
 
   // ---------- 5. 简答自评 ----------
   await page.evaluate(() => {
