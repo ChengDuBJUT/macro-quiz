@@ -10,7 +10,7 @@
 
 - **章节精读**：8 章（第 9–16 章），144 个知识点，每章含知识地图、公式速查、易混概念对比表和逐条详解 / 例子。
 - **刷题题库**：157 题，覆盖全部 8 章 — 单选 84（其中 19 道为“正确/错误”式判断）、多选 16、填空 21（以上即时判分）、简答 / 计算 / 论述 36（对照参考答案自评）。
-- **考试大题**：按章整理的 52 道简答、计算、论述与多选，草稿和「已掌握」只存本机。
+- **考试大题**：严格按期末题型整理的 37 题（3 组）——名词解释 27（覆盖第 9 章概念及全书核心概念）、计算题 4（收入—支出模型 2 + IS—LM 2）、论述题 6（IS—LM→AD—AS 推导、财政/货币政策变化、AD/AS 移动、滞胀、菲利普斯曲线）；不含多选，草稿和「已掌握」只存本机。
 
 ### 题库分布（2026-12-17 按《复习要点及要求》调整）
 
@@ -51,13 +51,13 @@ python -m http.server 8899
 
 ## 数据重建
 
-原始数据来自 `tools/source/data.js`（宏观经济学复习平台 data.js）；题库分布调整（删题 / 补题 / 撤销重点标记）维护在 `tools/source/supplement.json`。
+原始数据来自 `tools/source/data.js`（宏观经济学复习平台 data.js）；题库分布调整（删题 / 补题 / 撤销重点标记）维护在 `tools/source/supplement.json`，考试大题按期末题型人工维护在 `tools/source/exam_big.json`。
 
 ```bash
 python tools/export_macro.py   # 用 Node 执行 data.js 的 IIFE，导出 tools/source/macro.json
-python tools/build_macro.py    # 合并 supplement.json 并生成 data/ 下四个数据文件
+python tools/build_macro.py    # 合并 supplement.json + exam_big.json，生成 data/ 下四个数据文件
 python tools/localize.py       # 站点文案本地化（只需跑一次，模板已改好）
-node tools/check_macro.js      # 浏览器验收，58 项
+node tools/check_macro.js      # 浏览器验收，61 项
 ```
 
 ## 文件结构
@@ -70,5 +70,6 @@ data/bank_meta.js                 元信息 window.BANK_META
 data/labs.js                      考试大题 window.EXAM_BIG
 tools/source/data.js              原始数据
 tools/source/supplement.json      题库分布调整（按复习要点删/补题与重点标记）
+tools/source/exam_big.json        考试大题三大题型（名词解释 / 计算题 / 论述题）
 tools/source/macro.json           规范化中间数据
 ```

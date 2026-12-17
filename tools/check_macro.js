@@ -54,6 +54,9 @@ function check(cond, label, detail) {
       halfParenOk: Q.filter(q => q.type === 'blank' && /\([^)]+\)/.test(q.answerText || '') &&
         q.answer.every(a => /\([^)]+\)/.test(a))).length,
       bigGroups: (B.groups || []).length,
+      bigTags: (B.groups || []).map(g => g.tag || '').join(','),
+      bigHasMulti: JSON.stringify(B).includes('多选'),
+      bigItemIds: new Set((B.groups || []).reduce((a, g) => a.concat((g.items || []).map(i => i.id)), [])).size,
       bigItems: (B.groups || []).reduce((s, g) => s + (g.items || []).length, 0),
       metaCounts: M.counts, metaTotal: M.total,
       hasMysqlText: document.body.innerText.includes('MySQL')
@@ -77,7 +80,9 @@ function check(cond, label, detail) {
   check(d.points > 100, '知识点数量 >100', d.points);
   check(d.formulaSections === 8, '8 章都有公式速查', d.formulaSections);
   check(d.mindSections === 8, '8 章都有知识地图', d.mindSections);
-  check(d.bigGroups === 8 && d.bigItems === 52, '大题 8 组 52 题', d.bigGroups + '/' + d.bigItems);
+  check(d.bigGroups === 3 && d.bigItems === 37 && d.bigItemIds === 37, '大题 3 组 37 题', d.bigGroups + '/' + d.bigItems);
+  check(d.bigTags === '名词解释,计算题,论述题', '大题按名解/计算/论述分组', d.bigTags);
+  check(!d.bigHasMulti, '大题不含多选题');
   check(d.metaTotal === d.total, '元信息题量一致', d.metaTotal);
   check(!d.hasMysqlText, '页面无 MySQL 残留文案');
 
@@ -312,10 +317,12 @@ function check(cond, label, detail) {
     groups: document.querySelectorAll('#big-tabs .chip').length,
     cards: document.querySelectorAll('#big-list .big-card').length,
     stats: document.querySelectorAll('#big-stats .stat').length,
+    tags: [...new Set([...document.querySelectorAll('#big-list .big-tag')].map(e => e.textContent))].join(','),
     noSyllabus: document.getElementById('syllabus').classList.contains('hidden')
   }));
-  check(big.groups === 9, '大题 tab 含全部+8章', big.groups);
-  check(big.cards === 52, '大题卡片 52', big.cards);
+  check(big.groups === 4, '大题 tab 含全部+3题型', big.groups);
+  check(big.cards === 37, '大题卡片 37', big.cards);
+  check(big.tags === '名词解释,计算题,论述题', '大题卡片标签为名解/计算/论述', big.tags);
   check(big.noSyllabus, '空考纲自查已隐藏');
 
   const ai = await page.evaluate(() => {

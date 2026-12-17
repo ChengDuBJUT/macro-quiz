@@ -18,6 +18,7 @@ ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 SRC = os.path.join(HERE, "source", "macro.json")
 SUPP = os.path.join(HERE, "source", "supplement.json")
+EXAM_BIG_SRC = os.path.join(HERE, "source", "exam_big.json")
 
 LETTERS = "ABCDEFGH"
 TYPE_MAP = {"单选": "single", "多选": "multiple", "填空": "blank", "简答": "essay"}
@@ -274,6 +275,20 @@ def build_review(data, bank):
 
 
 def build_big(data, bank):
+    """考试大题：优先读取按期末题型（名词解释/计算/论述）人工维护的 exam_big.json。
+
+    考纲只考名词解释、计算、论述三类大题（没有多选），因此不再从题库的
+    简答/多选里自动拼装；仅当 exam_big.json 不存在时才回退旧的按章拼装逻辑。
+    """
+    if os.path.exists(EXAM_BIG_SRC):
+        with open(EXAM_BIG_SRC, "r", encoding="utf-8") as f:
+            big = json.load(f)
+        big.setdefault("updated", "2026-12-17")
+        big.setdefault("title", "考试大题")
+        big.setdefault("intro", "")
+        big.setdefault("groups", [])
+        big.setdefault("syllabus", [])
+        return big
     """宏观没有实验作业；把每章简答/论述题作为考试大题，保留原作答+自评交互。"""
     chapters = data["CHAPTERS"]
     groups = []

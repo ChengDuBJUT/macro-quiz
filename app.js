@@ -1231,7 +1231,7 @@
     var draft = bigDraft[it.id] || '';
     var html = '<article class="big-card' + (done ? ' done' : '') + '" data-id="' + it.id + '">';
     html += '<div class="big-head"><div class="big-head-l">' +
-      '<span class="big-tag">' + (g.kind === 'qa' ? '简答/多选' : '编程题') + '</span>' +
+      '<span class="big-tag">' + esc(g.tag || (g.kind === 'qa' ? '问答题' : '编程题')) + '</span>' +
       (g.kind === 'qa' ? '' : '<span class="big-src">' + esc(g.title) + '</span>') + '</div>' +
       '<button type="button" class="big-done-btn' + (done ? ' on' : '') + '" aria-pressed="' + (done ? 'true' : 'false') + '">' +
       (done ? '✓ 已掌握' : '标记已掌握') + '</button></div>';
