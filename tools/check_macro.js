@@ -61,9 +61,9 @@ function check(cond, label, detail) {
   });
   check(d.chapters === 8, '8 个章节', d.chapters);
   check(d.chapterIds.join(',') === '9,10,11,12,13,14,15,16', '章号 9–16', d.chapterIds.join(','));
-  check(d.total === 135, '题库 135 题', d.total);
-  check(d.single === 60 && d.multiple === 17 && d.blank === 25 && d.essay === 33,
-    '题型分布 60/17/25/33', [d.single, d.multiple, d.blank, d.essay].join('/'));
+  check(d.total === 157, '题库 157 题', d.total);
+  check(d.single === 84 && d.multiple === 16 && d.blank === 21 && d.essay === 36,
+    '题型分布 84/16/21/36', [d.single, d.multiple, d.blank, d.essay].join('/'));
   check(d.covered === 8, '题库覆盖全部 8 章', d.covered);
   check(d.uniqueIds === d.total, '题目 ID 唯一', d.uniqueIds);
   check(d.badOpts === 0, '选择题选项均带字母前缀', d.badOpts);
@@ -77,7 +77,7 @@ function check(cond, label, detail) {
   check(d.points > 100, '知识点数量 >100', d.points);
   check(d.formulaSections === 8, '8 章都有公式速查', d.formulaSections);
   check(d.mindSections === 8, '8 章都有知识地图', d.mindSections);
-  check(d.bigGroups === 8 && d.bigItems === 50, '大题 8 组 50 题', d.bigGroups + '/' + d.bigItems);
+  check(d.bigGroups === 8 && d.bigItems === 52, '大题 8 组 52 题', d.bigGroups + '/' + d.bigItems);
   check(d.metaTotal === d.total, '元信息题量一致', d.metaTotal);
   check(!d.hasMysqlText, '页面无 MySQL 残留文案');
 
@@ -315,7 +315,7 @@ function check(cond, label, detail) {
     noSyllabus: document.getElementById('syllabus').classList.contains('hidden')
   }));
   check(big.groups === 9, '大题 tab 含全部+8章', big.groups);
-  check(big.cards === 50, '大题卡片 50', big.cards);
+  check(big.cards === 52, '大题卡片 52', big.cards);
   check(big.noSyllabus, '空考纲自查已隐藏');
 
   const ai = await page.evaluate(() => {

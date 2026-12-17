@@ -255,7 +255,7 @@ window.REVIEW_DATA = [
   ],
   "stars": 3,
   "flow": "定义并衡量 GDP、价格与失业，为全书提供基本变量。",
-  "questionCount": 15
+  "questionCount": 25
  },
  {
   "chapter": 10,
@@ -536,7 +536,7 @@ window.REVIEW_DATA = [
   ],
   "stars": 4,
   "flow": "在价格不变下，用有效需求与乘数解释短期产出。",
-  "questionCount": 20
+  "questionCount": 22
  },
  {
   "chapter": 11,
@@ -744,7 +744,7 @@ window.REVIEW_DATA = [
   ],
   "stars": 5,
   "flow": "加入货币市场，同时决定利率与产出，比较两个市场政策效果。",
-  "questionCount": 19
+  "questionCount": 23
  },
  {
   "chapter": 12,
@@ -956,7 +956,7 @@ window.REVIEW_DATA = [
   ],
   "stars": 5,
   "flow": "放开价格假定，用总需求—总供给解释物价与波动。",
-  "questionCount": 13
+  "questionCount": 19
  },
  {
   "chapter": 13,
@@ -1202,7 +1202,7 @@ window.REVIEW_DATA = [
   ],
   "stars": 4,
   "flow": "把 AD-AS 用于现实问题：失业、通胀、预期与经济周期。",
-  "questionCount": 15
+  "questionCount": 21
  },
  {
   "chapter": 14,
@@ -1495,7 +1495,7 @@ window.REVIEW_DATA = [
   ],
   "stars": 3,
   "flow": "由封闭经济扩展到开放经济，引入国际收支、汇率与BP曲线，分析内外均衡。",
-  "questionCount": 24
+  "questionCount": 15
  },
  {
   "chapter": 15,
@@ -2022,6 +2022,6 @@ window.REVIEW_DATA = [
   ],
   "stars": 4,
   "flow": "由短期波动转向长期增长：索洛模型、内生增长与核算。",
-  "questionCount": 14
+  "questionCount": 17
  }
 ];

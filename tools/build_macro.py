@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 SRC = os.path.join(HERE, "source", "macro.json")
+SUPP = os.path.join(HERE, "source", "supplement.json")
 
 LETTERS = "ABCDEFGH"
 TYPE_MAP = {"单选": "single", "多选": "multiple", "填空": "blank", "简答": "essay"}
@@ -65,6 +66,37 @@ def blank_variants(parts):
                     choices.append(alt)
         per_part.append(choices)
     return list({"；".join(combo) for combo in itertools.product(*per_part)})
+
+
+def apply_supplement(chapters):
+    """按期末复习要点（supplement.json）调整题库分布。
+
+    remove：剔除超纲/低关联题；uncore：撤销个别题的“重点”标记；
+    add：补充考点题（追加到对应章末尾，保持原题号顺序稳定）。
+    """
+    if not os.path.exists(SUPP):
+        return chapters
+    with open(SUPP, "r", encoding="utf-8") as f:
+        supp = json.load(f)
+    remove = {str(x) for x in supp.get("remove", [])}
+    uncore = {str(x) for x in supp.get("uncore", [])}
+    adds = {}
+    for q in supp.get("add", []):
+        adds.setdefault(int(q["chapter"]), []).append(q)
+    for c in chapters:
+        ch = int(c["id"])
+        kept = []
+        for q in c["questions"]:
+            qid = str(q["id"])
+            if qid in remove:
+                continue
+            if qid in uncore:
+                q.pop("core", None)
+            kept.append(q)
+        for q in adds.get(ch, []):
+            kept.append({k: v for k, v in q.items() if k != "chapter"})
+        c["questions"] = kept
+    return chapters
 
 
 def build_questions(chapters):
@@ -281,9 +313,9 @@ def build_big(data, bank):
             "items": items,
         })
     return {
-        "updated": "2026-12-14",
+        "updated": "2026-12-17",
         "title": "考试大题",
-        "intro": "按章整理的简答与多选题：先自己写要点，再展开参考答案对照，写不出来的就是复习重点。",
+        "intro": "按章整理的简答、计算、论述与多选题：先自己写要点，再展开参考答案对照，写不出来的就是复习重点。",
         "groups": groups,
         "syllabus": [],
     }
@@ -293,6 +325,7 @@ def main():
     with open(SRC, "r", encoding="utf-8") as f:
         data = json.load(f)
 
+    data["CHAPTERS"] = apply_supplement(data["CHAPTERS"])
     bank, stats = build_questions(data["CHAPTERS"])
     review = build_review(data, bank)
     big = build_big(data, bank)
@@ -303,9 +336,10 @@ def main():
         "subtitle": "第九章—第十六章（共 8 章）· 期末复习专用",
         "examTips": [
             "教材范围：马工程重点教材《西方经济学（第二版）下册》下篇宏观经济学，第九章至第十六章，共 8 章。",
-            "主线：核算指标（GDP/CPI/失业）→ 收入决定（收入—支出 / IS-LM / AD-AS）→ 失业通胀周期 → 开放经济 → 宏观政策 → 经济增长。",
-            "题型：单选 %d 题（即时判分）、填空 %d 题（即时判分）、多选与简答 %d 题（对照参考答案自评）。" % (
-                stats.get("single", 0), stats.get("blank", 0), stats.get("essay", 0)),
+            "期末题型与分值：单选 10×2、判断 5×2、名词解释 5×3、计算 10+15、论述 3×10；80% 的名词解释出自第 9 章。",
+            "高频考点：第 9 章 GDP/CPI/平减指数/失业与滞胀，第 10—12 章 收入—支出模型与乘数、IS—LM 曲线移动与计算、IS—LM→AD 推导，第 13 章 菲利普斯曲线与滞胀，第 14 章 汇率标价法与蒙代尔—弗莱明（r→e），第 15 章 自动稳定器与相机抉择，第 16 章 新古典增长模型读图。",
+            "题型：单选 %d 题（含“正确/错误”式判断，即时判分）、多选 %d 题（即时判分）、填空 %d 题（即时判分）、简答/计算/论述 %d 题（对照参考答案自评）。" % (
+                stats.get("single", 0), stats.get("multiple", 0), stats.get("blank", 0), stats.get("essay", 0)),
             "每章开头有知识地图、公式速查与易混概念对比表，建议先读章节精读再刷题；错题会自动进错题本。",
         ],
         "source": "宏观经济学复习平台 data.js（原创题库，依据马工程《西方经济学》下册编写）",
